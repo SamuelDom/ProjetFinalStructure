@@ -47,6 +47,8 @@ public final class Simulation implements Runnable {
     private final Metrics metrics = new Metrics();
     private final UberRequests uberRequests = new UberRequests();
     private final CustomerSpawner spawner;
+    private final CityMap map;
+    private final Settings.UberDispatch uberDispatch;
 
     private final int ticksPerSecond;
     private final Fares fares;
@@ -58,6 +60,8 @@ public final class Simulation implements Runnable {
 
     public Simulation(CityMap map, Settings settings) {
         Random random = new Random(settings.seed());
+        this.map = map;
+        this.uberDispatch = settings.fleet().uberDispatch();
         this.ticksPerSecond = settings.ticksPerSecond();
         this.fares = Fares.of(settings.fares());
         addBuses(map, settings.fleet());
@@ -119,6 +123,7 @@ public final class Simulation implements Runnable {
         // 2. Uber (en parallèle) : les Uber libres se disputent les demandes ouvertes
         // TODO Q12 (★★★) : un dispatcher central qui apparie Uber et clients (PriorityQueue de paires) — voir docs/QUESTIONS.md
         uberRequests.refresh(customers);
+
         ubers.parallelStream().forEach(u -> u.update(tick));
 
         // 3. Clients (en parallèle), en deux temps : tout le monde descend, puis tout le monde monte.
