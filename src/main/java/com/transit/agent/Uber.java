@@ -31,6 +31,25 @@ public final class Uber implements Agent {
     private int stopTicksLeft;
     private int previousNode = -1;
 
+    /**
+     * Attribue {@code candidate} à cet Uber via {@link Customer#tryClaim()} et planifie l'approche.
+     *
+     * @return true si le client a pu être réservé et accepté par cet Uber
+     */
+    public boolean accept(Customer candidate) {
+        if (!isFree() || candidate == null || !candidate.tryClaim()) {
+            return false;
+        }
+        this.customer = candidate;
+        this.onBoard = false;
+        driveTo(candidate.currentRide().from());
+        return true;
+    }
+
+    public int targetNode() {
+        return movement.targetNode();
+    }
+
     /** Un Uber transporte un client (ou un groupe qui voyage ensemble) à la fois. */
     public static final int CAPACITY = 1;
 
