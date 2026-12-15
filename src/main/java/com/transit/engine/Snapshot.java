@@ -54,7 +54,7 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
                 metrics.busFares(), metrics.busRevenueCents(), metrics.uberFares(), metrics.uberRevenueCents(),
                 metrics.averageTripPriceCents(), busLoad.averageOccupancy(), busLoad.busiestBus());
 
-        //end TODO 3
+        //end Q3
         return new Snapshot(tick, vehicles, waiting, stats, System.nanoTime(), tickPeriodNanos);
     }
 
