@@ -124,7 +124,9 @@ public final class Simulation implements Runnable {
         // 2. Uber (en parallèle) : les Uber libres se disputent les demandes ouvertes
         // TODO Q12 (★★★) : un dispatcher central qui apparie Uber et clients (PriorityQueue de paires) — voir docs/QUESTIONS.md
         uberRequests.refresh(customers);
-
+        if(uberDispatch == Settings.UberDispatch.CENTRAL){
+            Dispatcher.dispatch(map, ubers, uberRequests);
+        }
         ubers.parallelStream().forEach(u -> u.update(tick));
 
         // 3. Clients (en parallèle), en deux temps : tout le monde descend, puis tout le monde monte.
