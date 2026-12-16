@@ -10,8 +10,7 @@ import com.transit.model.Time;
 import com.transit.trip.BusRide;
 import com.transit.trip.UberRide;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
  * État immuable du monde, publié par le moteur après chaque tick.
@@ -22,7 +21,7 @@ import java.util.List;
  * @param tickPeriodNanos  durée actuelle d'un tick (plus courte en avance rapide)
  */
 public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView> waiting,
-                       Stats stats, long publishedAtNanos, long tickPeriodNanos) {
+                       Stats stats, long publishedAtNanos, long tickPeriodNanos, Map<Integer, Integer> lines) {
 
     public Snapshot {
         vehicles = List.copyOf(vehicles);
@@ -46,6 +45,15 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
             }
         }
         // TODO Q2 (★) : compter les clients en attente par ligne (Map<Integer, Integer>) — voir docs/QUESTIONS.md
+        // Map<Ligne, nombre de clients>
+        Map<Integer, Integer> lines = new TreeMap<>();
+        for (CustomerView customer : waiting) {
+            if (customer.mode() != CustomerView.Mode.BUS) {
+                continue;
+            }
+            lines.merge(customer.line(), 1, Integer::sum);
+        }
+
         // TODO Q3 (★) : taux d'occupation moyen des bus et bus le plus chargé — voir docs/QUESTIONS.md
         BusLoad.Result busLoad = BusLoad.compute(vehicles);
         int fullBuses = (int) buses.stream().filter(Bus::isFull).count();
@@ -55,7 +63,7 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
                 metrics.averageTripPriceCents(), busLoad.averageOccupancy(), busLoad.busiestBus());
 
         //end Q3
-        return new Snapshot(tick, vehicles, waiting, stats, System.nanoTime(), tickPeriodNanos);
+        return new Snapshot(tick, vehicles, waiting, stats, System.nanoTime(), tickPeriodNanos, Map.copyOf(lines));
     }
 
     private static CustomerView view(Customer c) {
