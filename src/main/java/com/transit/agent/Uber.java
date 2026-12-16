@@ -61,10 +61,32 @@ public final class Uber implements Agent {
         this.requests = requests;
     }
 
+    private List<Customer> orderedCandidates() {
+        if (requests.dispatch() == com.transit.settings.Settings.UberDispatch.FIFO) {
+            return List.copyOf(requests.fifoQueue());
+        }
+        Node here = map.node(movement.targetNode());
+        return requests.open().stream()
+                .sorted(Comparator.comparingDouble(c -> here.distanceTo(map.node(c.currentRide().from()))))
+                .toList();
+    }
+
+    private void claimNextRequest() {
+        List<Customer> candidates = orderedCandidates();
+        for (Customer candidate : candidates) {
+            if (candidate.tryClaim()) {
+                customer = candidate;
+                onBoard = false;
+                driveTo(candidate.currentRide().from());
+                return;
+            }
+        }
+    }
     @Override
     public void update(long currentTick) {
         if (customer == null) {
-            claimNearestRequest();
+            //claimNearestRequest();
+            claimNextRequest();
         }
         if (stopTicksLeft > 0) {
             stopTicksLeft--; // arrêté le temps que le client monte ou descende

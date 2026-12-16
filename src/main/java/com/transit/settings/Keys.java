@@ -43,4 +43,12 @@ final class Keys {
         }
         return value;
     }
+    <E extends Enum<E>> E enumValue(String key, Class<E> enumType) {
+        String raw = raw(key).toUpperCase(java.util.Locale.ROOT);
+        try {
+            return Enum.valueOf(enumType, raw);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(key + " = " + raw + " : valeur invalide");
+        }
+    }
 }
