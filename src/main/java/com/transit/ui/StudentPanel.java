@@ -1,6 +1,7 @@
 package com.transit.ui;
 
 import com.transit.engine.Snapshot;
+import com.transit.metrics.Metrics;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -50,6 +51,7 @@ class StudentPanel extends JPanel {
                 : "Occupation moyenne : " + occupancyPercent + " % — plus chargé : " + stats.busiestBus();
         lines.add(text);
         // TODO Q8 : nombre de clients qui ont abandonné
+        lines.add("Clients abandonnés: " + snapshot.stats().abandons());
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
         // TODO Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
         // TODO Q11 : les 10 derniers événements, le plus récent en haut
