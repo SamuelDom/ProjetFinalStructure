@@ -8,8 +8,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.Component;
 import java.awt.Font;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
  * La boîte « Vos fonctionnalités » du tableau de bord : c'est ici que les questions de
@@ -38,10 +37,19 @@ class StudentPanel extends JPanel {
                 BorderFactory.createEmptyBorder(6, 8, 6, 8)));
     }
 
+
     void refresh(Snapshot snapshot) {
         List<String> lines = new ArrayList<>();
         // TODO Q1 : plus longue attente avant de monter
         // TODO Q2 : clients en attente, ligne par ligne
+        final Set<Integer> KEYS = new TreeSet<>(snapshot.lines().keySet());
+        for (Integer lineNum : KEYS) {
+            lines.add(String.format("Ligne %d : %d clients",
+                    lineNum, // Numéro de la ligne
+                    snapshot.lines().get(lineNum) // Nombre de clients
+            ));
+        };
+
         // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
         Snapshot.Stats stats = snapshot.stats();
         long occupancyPercent = Math.round(stats.averageBusOccupancy() * 100.0);
