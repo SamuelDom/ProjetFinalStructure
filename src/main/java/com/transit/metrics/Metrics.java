@@ -1,6 +1,7 @@
 package com.transit.metrics;
 
 import com.transit.model.Time;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
@@ -22,6 +23,7 @@ public final class Metrics {
     private final LongAdder uberFares = new LongAdder();
     private final LongAdder uberRevenueCents = new LongAdder();
     private final LongAdder deliveredTripsPriceCents = new LongAdder();
+    private final AtomicLong longestWaitTick = new AtomicLong();
 
     public void recordSpawn() {
         spawned.increment();
@@ -31,6 +33,7 @@ public final class Metrics {
     public void recordBoarding(long waitTicks) {
         boarded.increment();
         totalWaitTicks.add(waitTicks);
+        longestWaitTick.accumulateAndGet(waitTicks, Math::max);
     }
 
     /**
@@ -105,6 +108,10 @@ public final class Metrics {
     public double averageTripPriceCents() {
         long count = delivered.sum();
         return count == 0 ? 0 : (double) deliveredTripsPriceCents.sum() / count;
+    }
+
+    public double longestWaitTick() {
+        return (double) longestWaitTick.get() / Time.TICKS_PER_SIM_MINUTE;
     }
 
     private static double average(long ticks, long count) {

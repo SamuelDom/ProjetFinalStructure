@@ -52,6 +52,8 @@ class StudentPanel extends JPanel {
 
         // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
         Snapshot.Stats stats = snapshot.stats();
+        // Plus longue attente avant de monter
+        lines.add("Plus longue attente : " + Math.round(stats.longestWaitMinutes()) + " min");
         long occupancyPercent = Math.round(stats.averageBusOccupancy() * 100.0);
         String text = stats.busiestBus() == null
                 ? "Occupation moyenne : " + occupancyPercent + " %"
