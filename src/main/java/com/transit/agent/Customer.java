@@ -47,6 +47,7 @@ public final class Customer implements Agent {
     private boolean busFarePaid;
     private long paidCents;
     private Bus bus;
+    private boolean gaveUp;
 
     /** @param trip non vide, chaque course partant de là où la précédente se termine */
     public Customer(int id, List<? extends Ride> trip, long spawnTick, BusStops stops, Metrics metrics, Fares fares) {
@@ -60,6 +61,7 @@ public final class Customer implements Agent {
         this.stops = stops;
         this.metrics = metrics;
         this.fares = fares;
+        this.gaveUp = false;
     }
 
    /**
@@ -110,6 +112,15 @@ public final class Customer implements Agent {
             finishRide(currentTick);
         }
     }
+
+    /** Fait abandonner le client s'il attend encore*/
+    public boolean giveUpIfWaiting() {
+        gaveUp = !isWaiting();
+        if (gaveUp) {
+            metrics.recordAbandons();
+        }
+        return gaveUp;
+    };
 
     // ------------------------------------------------------------------ piloté par un Uber
 
@@ -197,5 +208,9 @@ public final class Customer implements Agent {
 
     public List<Ride> trip() {
         return trip;
+    }
+
+    public boolean gaveUp() {
+        return gaveUp;
     }
 }
