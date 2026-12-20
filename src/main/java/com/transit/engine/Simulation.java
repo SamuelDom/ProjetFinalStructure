@@ -12,6 +12,7 @@ import com.transit.settings.Settings;
 import com.transit.trip.Fares;
 import com.transit.trip.Ride;
 import com.transit.trip.TripPlanner;
+import com.transit.engine.EventLog.Event;
 
 import java.util.*;
 import java.util.concurrent.locks.LockSupport;
@@ -57,6 +58,7 @@ public final class Simulation implements Runnable {
     private volatile int speed = 1;
     private volatile boolean paused;
     private volatile Snapshot snapshot;
+    private final EventLog eventLog;
 
     public Simulation(CityMap map, Settings settings) {
         Random random = new Random(settings.seed());
@@ -77,6 +79,7 @@ public final class Simulation implements Runnable {
         }
         TripPlanner planner = new TripPlanner(map, settings.customers().transferMinutes());
         spawner = new CustomerSpawner(map, planner, random, settings.customers());
+        this.eventLog = new EventLog();
         publishSnapshot();
     }
 
@@ -146,7 +149,7 @@ public final class Simulation implements Runnable {
         // TODO Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
         customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
         for (List<Ride> trip : spawner.nextTrips()) {
-            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares));
+            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares, eventLog));
             if (!waitingQueue.contains(customers.getLast())) {
                 waitingQueue.add(customers.getLast());
             }
@@ -156,7 +159,7 @@ public final class Simulation implements Runnable {
     }
 
     private void publishSnapshot() {
-        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, tickPeriodNanos());
+        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, tickPeriodNanos(), recentEvents);
     }
 
     private long tickPeriodNanos() {
