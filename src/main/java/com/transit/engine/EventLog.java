@@ -7,10 +7,10 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 
 public class EventLog {
 
-    private final ArrayList<Event> deque;
+    private final ConcurrentLinkedDeque<Event> deque;
 
     public EventLog() {
-        deque = new ArrayList<>();
+        deque = new ConcurrentLinkedDeque<>();
     }
 
     public record Event(long tick, String text) {}
@@ -40,7 +40,7 @@ public class EventLog {
         return new ArrayList<>(deque);
     }
 
-    public ArrayList<Event> getDeque() {
+    public ConcurrentLinkedDeque<Event> getDeque() {
         return deque;
     }
 }
