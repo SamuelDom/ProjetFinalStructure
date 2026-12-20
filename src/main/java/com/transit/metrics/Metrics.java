@@ -27,7 +27,7 @@ public final class Metrics {
         spawned.increment();
     }
 
-    // TODO Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
+    // FAIT Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
     public void recordBoarding(long waitTicks) {
         boarded.increment();
         totalWaitTicks.add(waitTicks);
