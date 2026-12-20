@@ -82,6 +82,8 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
     public record Stats(long spawned, long waiting, long inTransit, long delivered, long transfers,
                         double averageWaitMinutes, double averageTripMinutes, int fullBuses,
                         long busFares, long busRevenueCents, long uberFares, long uberRevenueCents,
-                        double averageTripPriceCents, double averageBusOccupancy, String busiestBus, double longestWaitMinutes) {
+                        double averageTripPriceCents, double averageBusOccupancy, String busiestBus, double longestWaitMinutes,
+                        long abandons) {
+                        ) {
     }
 }
