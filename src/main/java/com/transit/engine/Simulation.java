@@ -59,6 +59,7 @@ public final class Simulation implements Runnable {
     private volatile boolean paused;
     private volatile Snapshot snapshot;
     private final EventLog eventLog;
+    private List<Event> recentEvents;
 
     public Simulation(CityMap map, Settings settings) {
         Random random = new Random(settings.seed());
@@ -147,6 +148,8 @@ public final class Simulation implements Runnable {
         waitingQueue.removeIf(c -> (snapshot.tick() - c.waitingSince()) > patienceMinutes && c.giveUpIfWaiting());
 
         // TODO Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
+        this.recentEvents = eventLog.drain();
+
         customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
         for (List<Ride> trip : spawner.nextTrips()) {
             customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares, eventLog));

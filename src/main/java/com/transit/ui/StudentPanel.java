@@ -1,7 +1,7 @@
 package com.transit.ui;
 
+import com.transit.engine.EventLog.Event;
 import com.transit.engine.Snapshot;
-import com.transit.metrics.Metrics;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -65,6 +65,10 @@ class StudentPanel extends JPanel {
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
         // TODO Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
         // TODO Q11 : les 10 derniers événements, le plus récent en haut
+        for (Event event : snapshot.recentEvents()) {
+            lines.add(event.text());
+        }
+
         show(lines.isEmpty() ? List.of(EMPTY) : lines);
     }
 

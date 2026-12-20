@@ -9,6 +9,7 @@ import com.transit.metrics.Metrics;
 import com.transit.model.Time;
 import com.transit.trip.BusRide;
 import com.transit.trip.UberRide;
+import com.transit.engine.EventLog.Event;
 
 import java.util.*;
 
@@ -21,7 +22,7 @@ import java.util.*;
  * @param tickPeriodNanos  durée actuelle d'un tick (plus courte en avance rapide)
  */
 public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView> waiting,
-                       Stats stats, long publishedAtNanos, long tickPeriodNanos, Map<Integer, Integer> lines) {
+                       Stats stats, long publishedAtNanos, long tickPeriodNanos, Map<Integer, Integer> lines, List<Event> recentEvents) {
 
     public Snapshot {
         vehicles = List.copyOf(vehicles);
@@ -30,7 +31,7 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
 
     /** Prend la photo du monde à la fin d'un tick. Thread du moteur seulement. */
     static Snapshot capture(long tick, List<Bus> buses, List<Uber> ubers, List<Customer> customers,
-                            Metrics metrics, long tickPeriodNanos) {
+                            Metrics metrics, long tickPeriodNanos, List<Event> recentEvents) {
         List<VehicleView> vehicles = new ArrayList<>(buses.size() + ubers.size());
         buses.forEach(b -> vehicles.add(b.view()));
         ubers.forEach(u -> vehicles.add(u.view()));
@@ -64,7 +65,7 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
                 metrics.longestWaitTick(), metrics.abandons());
 
         //end Q3
-        return new Snapshot(tick, vehicles, waiting, stats, System.nanoTime(), tickPeriodNanos, Map.copyOf(lines));
+        return new Snapshot(tick, vehicles, waiting, stats, System.nanoTime(), tickPeriodNanos, Map.copyOf(lines), recentEvents);
     }
 
     private static CustomerView view(Customer c) {
