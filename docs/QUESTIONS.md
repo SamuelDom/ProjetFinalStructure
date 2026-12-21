@@ -165,7 +165,7 @@ d'occupation moyen résume l'efficacité de la flotte.
 **Livrables.** Le code, et la réponse écrite : pourquoi ce calcul se fait-il dans `Snapshot.capture`
 (thread du moteur) et pas dans l'interface ? Pourquoi « somme des passagers ÷ somme des places » et
 pas « moyenne des taux de chaque bus » ? (Ces deux calculs donnent-ils le même résultat ?)
-* **Mathieu Riverin**:
+* **Mathieu Riverin**: Le calcul se fait dans Snapshot parce que c'est un état immuable, qui ne peut pas être modifier nul part. On dit souvent de ne pas faire confiance au client alors tout ce qui est dans les UI sont facilement modifiable par le client, la vérification se fait donc côté serveur tout comme le snapshot. Aussi l'interface lit le snapshot pour afficher les informations, c'est donc la seule façon que le UI reçoivent les données. Les snapshots prennent l'état d'un jeu grâce aux statistiques c'est donc la ou on accède aux données de bus et ou on peut appelé les méthodes nécessaires
 ```java
 BusLoad.Result busLoad = BusLoad.compute(vehicles);
         int fullBuses = (int) buses.stream().filter(Bus::isFull).count();
@@ -293,7 +293,7 @@ défaut. Plusieurs Uber peuvent toujours viser le même client : gardez `tryClai
 **Livrables.** Le code, et la réponse écrite : comparez l'**attente moyenne** et la **plus longue
 attente** (visible dans la file d'attente) des deux stratégies sur `flotte-uber` après 10 h
 simulées ; complexité de chaque stratégie pour un Uber libre.
-* **Mathieu Riverin**:
+* **Mathieu Riverin**: Pour l'attente moyenne, elle est légèrement plus haute dans le cas du FIFO de quelques minutes en revanche la plus longue attente est très nettement diminuer! Avec le nearest, le temps d'attente le plus long est d'environ 550 minutes alors que c'est 460 pour FIFO, ce qui est logique puisque le FIFO prend les clients en ordre d'arrivé alors on prend le prochain peu importe il est ou sur la map. En revanche, le nearest prend le plus proche et ça peut être long avant qu'une voiture soit proche d'un client à une extrémité. La complexité du nearest est similaire à un quick sort soit O(n log n) qui est extrêmement rapide pour un algorithme de tri. Alors que le Fifo est de O(1) puisqu'il prend le premier sur le dessus alors ça ne dépend plus du nombre de client qui attendent mais seulement du prochain élément de la liste.
 ```java
 public void refresh(List<Customer> customers) {
     List<Customer> requests = new ArrayList<>();
@@ -622,7 +622,7 @@ phase (rouler) comme avant.
 **Livrables.** Le code, et la réponse écrite : en quoi c'est meilleur que « chaque Uber prend le plus
 proche » (donnez un exemple à deux Uber et deux clients) ? Complexité. Deux Uber peuvent-ils encore
 viser le même client ? `tryClaim()` est-il encore nécessaire ? Pourquoi ?
-* **Mathieu Riverin**:
+* **Mathieu Riverin**: Chaque uber prend le plus proche donne lieu à une bataille entre les uber ainsi lorsqu'il y a 5 uber et 1 seul client les 5 se lancent sur le même malgré que ceux-ci soient loin. Ainsi B qui est à 200 tick et A qui est à 20 ticks se lancent sur le même client peu importe la distance puisque celui-ci est le plus proche par rapport au uber. Deux uber peuvent certainement viser le même client puisqu'ils agissent "indépendament" les un des autres ils ne connaissent pas les autres uber et s'en fiche ils vont à leur client. Je crois que comme la liste est classé du plus proche au plus loin, le big order doit être de O(1) puisqu'il prend le premier en haut de la liste, celui le plus proche du uber, ensuite c'est reloader à chaque tick donc la liste change au fur et à mesure que le uber se rende à la destination pour être prêt à prendre le prochain client.
 ```java
 uberRequests.refresh(customers);
         if(uberDispatch == Settings.UberDispatch.CENTRAL){
