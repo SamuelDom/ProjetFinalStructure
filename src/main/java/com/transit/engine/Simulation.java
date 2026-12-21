@@ -12,10 +12,9 @@ import com.transit.settings.Settings;
 import com.transit.trip.Fares;
 import com.transit.trip.Ride;
 import com.transit.trip.TripPlanner;
+import com.transit.engine.EventLog.Event;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
 import java.util.concurrent.locks.LockSupport;
 
 /**
@@ -49,6 +48,8 @@ public final class Simulation implements Runnable {
     private final CustomerSpawner spawner;
     private final CityMap map;
     private final Settings.UberDispatch uberDispatch;
+    private final int patienceMinutes;
+    private final PriorityQueue<Customer> waitingQueue;
 
     private final int ticksPerSecond;
     private final Fares fares;
@@ -57,6 +58,8 @@ public final class Simulation implements Runnable {
     private volatile int speed = 1;
     private volatile boolean paused;
     private volatile Snapshot snapshot;
+    private final EventLog eventLog;
+    private List<Event> recentEvents;
 
     public Simulation(CityMap map, Settings settings) {
         Random random = new Random(settings.seed());
@@ -65,6 +68,10 @@ public final class Simulation implements Runnable {
         this.ticksPerSecond = settings.ticksPerSecond();
         this.fares = Fares.of(settings.fares());
         this.uberRequests = new UberRequests(settings.fleet().uberDispatch());
+        this.patienceMinutes = settings.customers().patienceMinutes();
+        this.waitingQueue = new PriorityQueue<>((c1, c2) -> Math.toIntExact(
+                (c1.waitingSince() + patienceMinutes) - (c2.waitingSince() + patienceMinutes)
+        ));
         addBuses(map, settings.fleet());
         List<Integer> intersections = map.intersectionIds();
         for (int i = 1; i <= settings.fleet().ubers(); i++) {
@@ -73,6 +80,7 @@ public final class Simulation implements Runnable {
         }
         TripPlanner planner = new TripPlanner(map, settings.customers().transferMinutes());
         spawner = new CustomerSpawner(map, planner, random, settings.customers());
+        this.eventLog = new EventLog();
         publishSnapshot();
     }
 
@@ -137,17 +145,24 @@ public final class Simulation implements Runnable {
 
         // 4. Bilan (un par un)
         // TODO Q8 (★★) : retirer les clients qui abandonnent, avec une PriorityQueue triée par échéance — voir docs/QUESTIONS.md
+        waitingQueue.removeIf(c -> (snapshot.tick() - c.waitingSince()) > patienceMinutes && c.giveUpIfWaiting());
+
         // TODO Q11 (★★★) : vider le journal des événements (ConcurrentLinkedQueue) et garder les 10 derniers — voir docs/QUESTIONS.md
+        this.recentEvents = eventLog.drain();
+
         customers.removeIf(c -> c.state() == Customer.State.ARRIVED);
         for (List<Ride> trip : spawner.nextTrips()) {
-            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares));
+            customers.add(new Customer(nextCustomerId++, trip, tick, busStops, metrics, fares, eventLog));
+            if (!waitingQueue.contains(customers.getLast())) {
+                waitingQueue.add(customers.getLast());
+            }
             metrics.recordSpawn();
         }
         publishSnapshot();
     }
 
     private void publishSnapshot() {
-        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, tickPeriodNanos());
+        snapshot = Snapshot.capture(tick, buses, ubers, customers, metrics, tickPeriodNanos(), recentEvents);
     }
 
     private long tickPeriodNanos() {

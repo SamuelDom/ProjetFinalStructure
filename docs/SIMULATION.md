@@ -28,7 +28,7 @@ mvn compile exec:java -Dexec.args="chemin/vers/mon-scenario.properties"
    `heure-de-pointe-geante.properties`.
 2. Gardez seulement les clés à changer : une clé absente garde sa valeur par défaut.
 3. Première ligne : `# Scénario : une phrase qui le décrit` (elle s'affiche dans la fenêtre de choix).
-4. Ajoutez son nom à la liste `Scenarios.BUNDLED` (paquetage `settings`). Un test vérifie que la
+4. Ajoutez son nom à la liste `Scenarios.BUNDLED`(paquetage `settings`). Un test vérifie que la
    liste et les fichiers correspondent.
 
 Une valeur hors plage empêche le démarrage, avec un message qui nomme la clé fautive.
@@ -48,12 +48,14 @@ où chaque clé est aussi commentée).
 | `fleet.busesPerLine` | 2 | 1 – 10 | Bus par ligne, répartis régulièrement sur l'aller-retour. |
 | `fleet.busCapacity` | 5 | 1 – 100 | Places par bus. Plein = FULL, il refuse les clients. |
 | `fleet.ubers` | 5 | 0 – 100 | Nombre d'Uber (un client à la fois chacun). |
+| `fleet.ubersDispatch`| FIFO | NEAREST-FIFO-CENTRAL| Dispersion des ubers à travers la ville.|
 | `customers.perMinute` | 2 | 0 – 100 | Débit de nouveaux clients (par minute simulée) sur les ticks où des clients apparaissent. |
 | `customers.spawnEveryTicks` | 3 | 1 – 600 | Les clients n'apparaissent qu'un tick sur N. **Débit réel = `perMinute` ÷ `spawnEveryTicks`** (défaut : ≈ 0,67/min). |
 | `customers.rushHourFactor` | 10 | 1 – 50 | Multiplicateur du bouton « Heure de pointe ». |
 | `customers.terminusShare` | 0.4 | 0 – 1 | Part des clients en bus qui vont à une **fin de ligne**. Personne n'apparaît à un terminus. |
 | `customers.offNetworkShare` | 0.15 | 0 – 1 | Part des clients qui partent ou vont **hors réseau** : ils prennent un Uber pour tout le trajet. |
 | `customers.transferMinutes` | 5 | 0 – 60 | Attente estimée à une correspondance, utilisée pour planifier les trajets. |
+| `customers.patienceMinutes` | 30 | 10 - 60| Temps d'attente estimé avant qu'un client abandonne.|
 | `fares.bus` | 3.50 | 0 – 50 | Prix d'un trajet en bus (en $), correspondances incluses. |
 | `fares.uberBase` | 3.00 | 0 – 50 | Course Uber : montant de base (en $). |
 | `fares.uberPerMinute` | 0.60 | 0 – 10 | Course Uber : prix par minute simulée dans la voiture (en $). |
@@ -99,5 +101,12 @@ conclure. Pour chacune : qu'est-ce qu'elle cache ? Comment la lever ?
 
 | Scénario | Heure simulée | En attente (bus / Uber) | Bus FULL | Attente moyenne | Trajet porte-à-porte | Prix moyen d'un trajet | Rythme du moteur en ×16 |
 |----------|---------------|-------------------------|----------|-----------------|----------------------|------------------------|-------------------------|
-| defaut   | 16:00 | | | | | | |
-| ...      | | | | | | | |
+| defaut   | 16:00 | 38| 0| 27,7 min| 93,0 min| 5,70$| 320,0 ticks|
+| gros-bus   | 16:00| 42| 0| 27,6 min| 93,8 min| 5,97$| 320,6 ticks|
+| plus-de-bus      | 16:00 | 22| 0| 15,0 min| 65,8 min | 5,54$ | 320,7 ticks |
+| sans-uber      | 16:00 | 51| 0 | 29,4 min| 103,3 min| 3,50$| 321,0 ticks|
+| flotte-uber  | 16:00 | 197| 0| 54,0 min| 128,5 min| 8,09$ | 320,7 ticks|
+| correspondances-cheres   | 16:00         | 51                        | 1   | 32,9 min               | 97,0 min                      | 5,97$                        | 320,6 ticks                        |
+| terminus-populaires| 16:00 | 43| 1| 31,8 min| 98,0 min | 6,01$ | 320,7 ticks|
+| ville-dense| 16:00 | 96| 0 | 26,0 min | 99,8 min | 4,37$ | 320,7 ticks|
+| stress-test| 16:00 | 1129| 0 | 12,2 min | 81,0 min | 4,54$ | 320,2 ticks|

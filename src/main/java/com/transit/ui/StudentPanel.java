@@ -1,5 +1,6 @@
 package com.transit.ui;
 
+import com.transit.engine.EventLog.Event;
 import com.transit.engine.Snapshot;
 
 import javax.swing.BorderFactory;
@@ -52,15 +53,22 @@ class StudentPanel extends JPanel {
 
         // TODO Q3 : taux d'occupation moyen des bus et bus le plus chargé
         Snapshot.Stats stats = snapshot.stats();
+        // Plus longue attente avant de monter
+        lines.add("Plus longue attente : " + Math.round(stats.longestWaitMinutes()) + " min");
         long occupancyPercent = Math.round(stats.averageBusOccupancy() * 100.0);
         String text = stats.busiestBus() == null
                 ? "Occupation moyenne : " + occupancyPercent + " %"
                 : "Occupation moyenne : " + occupancyPercent + " % — plus chargé : " + stats.busiestBus();
         lines.add(text);
         // TODO Q8 : nombre de clients qui ont abandonné
+        lines.add("Clients abandonnés: " + snapshot.stats().abandons());
         // TODO Q9 : statistiques des lignes calculées en SQL (ou dans la console)
         // TODO Q10 : nombre d'intersections dans la zone de K minutes autour de l'arrêt le plus desservi
         // TODO Q11 : les 10 derniers événements, le plus récent en haut
+        for (Event event : snapshot.recentEvents()) {
+            lines.add(event.text());
+        }
+
         show(lines.isEmpty() ? List.of(EMPTY) : lines);
     }
 

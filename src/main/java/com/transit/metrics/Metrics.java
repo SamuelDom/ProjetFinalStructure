@@ -1,6 +1,7 @@
 package com.transit.metrics;
 
 import com.transit.model.Time;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
@@ -13,6 +14,7 @@ public final class Metrics {
 
     private final LongAdder spawned = new LongAdder();
     private final LongAdder boarded = new LongAdder();
+    private final LongAdder gaveUp = new LongAdder();
     private final LongAdder delivered = new LongAdder();
     private final LongAdder totalWaitTicks = new LongAdder();
     private final LongAdder totalTripTicks = new LongAdder();
@@ -22,15 +24,17 @@ public final class Metrics {
     private final LongAdder uberFares = new LongAdder();
     private final LongAdder uberRevenueCents = new LongAdder();
     private final LongAdder deliveredTripsPriceCents = new LongAdder();
+    private final AtomicLong longestWaitTick = new AtomicLong();
 
     public void recordSpawn() {
         spawned.increment();
     }
 
-    // TODO Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
+    // FAIT Q1 (★) : garder la plus longue attente avec un AtomicLong (accumulateAndGet) — voir docs/QUESTIONS.md
     public void recordBoarding(long waitTicks) {
         boarded.increment();
         totalWaitTicks.add(waitTicks);
+        longestWaitTick.accumulateAndGet(waitTicks, Math::max);
     }
 
     /**
@@ -107,7 +111,19 @@ public final class Metrics {
         return count == 0 ? 0 : (double) deliveredTripsPriceCents.sum() / count;
     }
 
+    public double longestWaitTick() {
+        return (double) longestWaitTick.get() / Time.TICKS_PER_SIM_MINUTE;
+    }
+
     private static double average(long ticks, long count) {
         return count == 0 ? 0 : (double) ticks / count / Time.TICKS_PER_SIM_MINUTE;
+    }
+
+    public void recordAbandons() {
+        gaveUp.increment();
+    }
+
+    public long abandons() {
+        return gaveUp.sum();
     }
 }

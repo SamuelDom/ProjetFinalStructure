@@ -10,15 +10,15 @@ cible un mécanisme précis : une structure de données, la concurrence (threads
 
 Toutes les questions suivent le même plan :
 
-| Rubrique | Ce qu'elle vous dit |
-|----------|---------------------|
-| **Contexte** | Pourquoi la question existe, dans la simulation. |
-| **Où** | Les fichiers à lire et à modifier, et le `// TODO Qn` où la question commence dans le code. |
-| **Ce que vous devez faire** | Les étapes, dans l'ordre. |
-| **Contraintes** | Ce qui est obligatoire. |
-| **Livrables** | Ce que vous remettez. |
-| **Pour vérifier** | Comment vous assurer que votre réponse marche. |
-| **Indices** et **Pièges** | Pour vous débloquer, et les erreurs fréquentes. |
+| Rubrique                    | Ce qu'elle vous dit                                                                         |
+|-----------------------------|---------------------------------------------------------------------------------------------|
+| **Contexte**                | Pourquoi la question existe, dans la simulation.                                            |
+| **Où**                      | Les fichiers à lire et à modifier, et le `// TODO Qn` où la question commence dans le code. |
+| **Ce que vous devez faire** | Les étapes, dans l'ordre.                                                                   |
+| **Contraintes**             | Ce qui est obligatoire.                                                                     |
+| **Livrables**               | Ce que vous remettez.                                                                       |
+| **Pour vérifier**           | Comment vous assurer que votre réponse marche.                                              |
+| **Indices** et **Pièges**   | Pour vous débloquer, et les erreurs fréquentes.                                             |
 
 ## Règles communes à toutes les questions
 
@@ -57,6 +57,7 @@ la bonne valeur : deux threads lisent l'ancien record en même temps, et le plus
 **Où.** `metrics/Metrics` (`// TODO Q1`), `engine/Snapshot`, `ui/StudentPanel`.
 
 **Ce que vous devez faire.**
+
 1. Dans `Metrics`, ajoutez un champ `AtomicLong longestWaitTicks`.
 2. Dans `recordBoarding(long waitTicks)` (appelée à chaque montée, en parallèle), mettez le record à
    jour **de façon atomique** : `longestWaitTicks.accumulateAndGet(waitTicks, Math::max)`.
@@ -70,6 +71,24 @@ la bonne valeur : deux threads lisent l'ancien record en même temps, et le plus
 perdre le record avec un simple `long` ; ce que fait `accumulateAndGet` pour l'éviter (une boucle de
 `compareAndSet`, comme `Bus.tryBoard`) ; pourquoi un `LongAdder` (utilisé pour les autres compteurs)
 ne convient pas pour un maximum.
+
+* **Samuel Richard Domesca**: Pour mémoriser la plus longue attente sans utiliser synchronized, j’ai ajouté un
+  AtomicLong (longestWaitTicks) dans
+  Metrics et je le mets à jour avec accumulateAndGet(waitTicks, Math::max). Avec un simple long (ou deux appels séparés
+  get() puis set()), deux threads pourraient lire l’ancien record en même temps (ex. 10), puis le thread ayant une
+  valeur
+  plus grande (ex. 50) écrirait en premier et se ferait écraser juste après par celui ayant une valeur plus petite (ex.
+  20), perdant ainsi le vrai maximum. accumulateAndGet évite cette condition de course grâce à une boucle interne de
+  compareAndSet : si un autre thread a modifié la valeur entre la lecture et l’écriture, l’opération recommence avec la
+  nouvelle valeur. Un LongAdder ne convient pas ici, car il répartit la valeur sur plusieurs cellules conçues pour être
+  additionnées (sum()), et non pour comparer un maximum global de façon atomique.
+  ```java
+  public void recordBoarding(long waitTicks) {
+        boarded.increment();
+        totalWaitTicks.add(waitTicks);
+        longestWaitTick.accumulateAndGet(waitTicks, Math::max);
+  }
+  ```
 
 **Pour vérifier.** Inspirez-vous de `MetricsRaceTest` : 8 threads enregistrent chacun 100 000 attentes
 au hasard, dont une seule vaut 999 999 ; à la fin, le record vaut exactement 999 999. À l'écran, le
@@ -90,6 +109,7 @@ ils attendent. C'est pourtant ce qu'un répartiteur voudrait savoir pour ajouter
 **Où.** `engine/Snapshot` (`// TODO Q2`, dans `capture`), `ui/StudentPanel`.
 
 **Ce que vous devez faire.**
+
 1. Dans `Snapshot.capture`, en parcourant les clients en attente, comptez-les par ligne attendue
    dans une `Map<Integer, Integer>` (numéro de ligne → nombre de clients). Les clients qui attendent
    un Uber ne comptent pas.
@@ -101,12 +121,27 @@ ils attendent. C'est pourtant ce qu'un répartiteur voudrait savoir pour ajouter
 **Livrables.** Le code, et la réponse écrite : complexité du comptage ; quelle structure donne
 directement un affichage trié (`TreeMap`) et à quel coût ?
 
+* **Camille Leclerc**: Ici, j'ai la complexité du comptage est en O(n) puisqu'il faut vérifier chaque client pour
+  vérifier la ligne sur laquelle iel attend. La structure en `TreeMap` permet une complexité O(n log n) lorsqu'on ajoute
+  une nouvelle clé, ce qui permet d'obtenir les clés en ordre croissant.
+   ```java
+        // Map<Ligne, nombre de clients>
+        Map<Integer, Integer> lines = new TreeMap<>();
+        for (CustomerView customer : waiting) {
+            if (customer.mode() != CustomerView.Mode.BUS) {
+                continue;
+            }
+            lines.merge(customer.line(), 1, Integer::sum);
+        }
+   ```
+
 **Pour vérifier.** La somme des valeurs est égale au nombre de clients qui attendent un bus. Dans
 le scénario `terminus-populaires`, les lignes qui desservent beaucoup de terminus ressortent.
 
 **Indices.** `map.merge(ligne, 1, Integer::sum)` ; `CustomerView.line()` et `CustomerView.mode()`.
 
-**Pièges.** Oublier qu'une ligne sans client en attente n'apparaît pas dans la table (affichez 0 ou rien, mais choisissez).
+**Pièges.** Oublier qu'une ligne sans client en attente n'apparaît pas dans la table (affichez 0 ou rien, mais
+choisissez).
 
 ---
 
@@ -118,9 +153,10 @@ d'occupation moyen résume l'efficacité de la flotte.
 **Où.** `engine/Snapshot` (`// TODO Q3`, dans `capture`), `ui/StudentPanel`.
 
 **Ce que vous devez faire.**
+
 1. Dans `Snapshot.capture`, calculez à partir des `VehicleView` des bus :
-   - le **taux d'occupation moyen** = somme des passagers ÷ somme des places ;
-   - le **bus le plus chargé** (son identifiant et son occupation, ex. « 14A : 5/5 »).
+    - le **taux d'occupation moyen** = somme des passagers ÷ somme des places ;
+    - le **bus le plus chargé** (son identifiant et son occupation, ex. « 14A : 5/5 »).
 2. Ajoutez ces deux informations au `Snapshot`.
 3. Affichez-les dans `StudentPanel` : « Occupation moyenne : 63 % — plus chargé : 14A (5/5) ».
 
@@ -129,6 +165,16 @@ d'occupation moyen résume l'efficacité de la flotte.
 **Livrables.** Le code, et la réponse écrite : pourquoi ce calcul se fait-il dans `Snapshot.capture`
 (thread du moteur) et pas dans l'interface ? Pourquoi « somme des passagers ÷ somme des places » et
 pas « moyenne des taux de chaque bus » ? (Ces deux calculs donnent-ils le même résultat ?)
+* **Mathieu Riverin**: Le calcul se fait dans Snapshot parce que c'est un état immuable, qui ne peut pas être modifier nul part. On dit souvent de ne pas faire confiance au client alors tout ce qui est dans les UI sont facilement modifiable par le client, la vérification se fait donc côté serveur tout comme le snapshot. Aussi l'interface lit le snapshot pour afficher les informations, c'est donc la seule façon que le UI reçoivent les données. Les snapshots prennent l'état d'un jeu grâce aux statistiques c'est donc la ou on accède aux données de bus et ou on peut appelé les méthodes nécessaires
+```java
+BusLoad.Result busLoad = BusLoad.compute(vehicles);
+        int fullBuses = (int) buses.stream().filter(Bus::isFull).count();
+        Stats stats = new Stats(metrics.spawned(), customers.size() - inTransit, inTransit, metrics.delivered(),
+                metrics.transfers(), metrics.averageWaitMinutes(), metrics.averageTripMinutes(), fullBuses,
+                metrics.busFares(), metrics.busRevenueCents(), metrics.uberFares(), metrics.uberRevenueCents(),
+                metrics.averageTripPriceCents(), busLoad.averageOccupancy(), busLoad.busiestBus(),
+                metrics.longestWaitTick(), metrics.abandons());
+```
 
 **Pour vérifier.** Le taux est entre 0 et 100 %. Avec `gros-bus` (40 places), il est bien plus bas
 qu'avec le scénario par défaut (5 places).
@@ -151,6 +197,7 @@ est un bon moment.
 tables, insérer avec un `PreparedStatement`).
 
 **Ce que vous devez faire.**
+
 1. Créez la classe `RunLog` avec une méthode `static void save(Path dbFile, long seed, Snapshot snapshot)`.
 2. Elle crée la table si elle n'existe pas, exactement avec ce schéma :
    ```sql
@@ -200,6 +247,7 @@ arêtes sont les tronçons. Quelques chiffres suffisent à décrire sa forme.
 
 **Ce que vous devez faire.** Ajoutez à `CityMap` une ou plusieurs méthodes qui calculent, pour les
 **intersections** seulement (pas les points de route) :
+
 1. le **degré moyen** (nombre moyen de voisins) ;
 2. l'**intersection la plus connectée** et son degré ;
 3. le nombre de **culs-de-sac** (degré 1).
@@ -231,6 +279,7 @@ client loin de tout peut attendre très longtemps : la file d'attente du tableau
 **Où.** `agent/UberRequests` (`// TODO Q6`), `agent/Uber` (`claimNearestRequest`), `settings`.
 
 **Ce que vous devez faire.**
+
 1. Ajoutez une seconde stratégie de dispatch : servir le client qui attend **depuis le plus
    longtemps**, dans l'ordre d'arrivée (une file FIFO).
 2. Dans `UberRequests`, gardez les demandes dans une `ArrayDeque<Customer>` : une nouvelle demande va
@@ -244,6 +293,25 @@ défaut. Plusieurs Uber peuvent toujours viser le même client : gardez `tryClai
 **Livrables.** Le code, et la réponse écrite : comparez l'**attente moyenne** et la **plus longue
 attente** (visible dans la file d'attente) des deux stratégies sur `flotte-uber` après 10 h
 simulées ; complexité de chaque stratégie pour un Uber libre.
+* **Mathieu Riverin**: Pour l'attente moyenne, elle est légèrement plus haute dans le cas du FIFO de quelques minutes en revanche la plus longue attente est très nettement diminuer! Avec le nearest, le temps d'attente le plus long est d'environ 550 minutes alors que c'est 460 pour FIFO, ce qui est logique puisque le FIFO prend les clients en ordre d'arrivé alors on prend le prochain peu importe il est ou sur la map. En revanche, le nearest prend le plus proche et ça peut être long avant qu'une voiture soit proche d'un client à une extrémité. La complexité du nearest est similaire à un quick sort soit O(n log n) qui est extrêmement rapide pour un algorithme de tri. Alors que le Fifo est de O(1) puisqu'il prend le premier sur le dessus alors ça ne dépend plus du nombre de client qui attendent mais seulement du prochain élément de la liste.
+```java
+public void refresh(List<Customer> customers) {
+    List<Customer> requests = new ArrayList<>();
+    for (Customer c : customers) {
+        if (c.state() == Customer.State.WAITING && c.currentRide() instanceof UberRide) {
+            requests.add(c);
+        }
+    }
+    open = List.copyOf(requests);
+
+    if (dispatch == Settings.UberDispatch.FIFO) {
+        requests.sort(FIFO_ORDER);
+        fifoQueue = new ArrayDeque<>(requests);
+    } else {
+        fifoQueue = new ArrayDeque<>();
+    }
+}
+```
 
 **Pour vérifier.** Trois clients qui demandent un Uber dans un ordre connu sont servis dans cet ordre
 avec `fifo`.
@@ -265,6 +333,7 @@ d'arrêts dans la ville par défaut.
 **Où.** `trip/TripPlanner` (`// TODO Q7`).
 
 **Ce que vous devez faire.**
+
 1. Créez une petite clé immuable pour une paire (départ, arrivée), par exemple
    `record StopPair(int origin, int destination)`.
 2. Gardez les résultats dans une `Map<StopPair, List<BusRide>>`.
@@ -276,6 +345,28 @@ doit rester immuable.
 **Livrables.** Le code, et la réponse écrite : combien de paires au maximum ? Combien de mémoire ?
 Le cache doit-il être thread-safe ici (qui appelle `planByBus`, et sur quel thread) ? Mesurez le gain :
 temps passé dans `planByBus` sur 10 000 appels, avant et après.
+
+* **Samuel Richard Domesca**: Pour éviter de relancer Dijkstra à chaque nouveau client demandant le même trajet, j’ai
+  ajouté un cache Map<StopPair,
+  List<BusRide>> (HashMap) dans TripPlanner, indexé par un record StopPair(int origin, int destination) (dont equals et
+  hashCode comparent bien les deux valeurs entières, contrairement à un int[]). Dans planByBus, computeIfAbsent renvoie
+  directement la liste immuable déjà calculée si la paire est en cache, sinon elle appelle Dijkstra une seule fois puis
+  mémorise le résultat.
+
+```java
+    public List<BusRide> planByBus(int origin, int destination) {
+    if (origin == destination || !map.isStop(origin) || !map.isStop(destination)) {
+        return List.of();
+    }
+    return cache.computeIfAbsent(new StopPair(origin, destination), this::computeByBus);
+}
+
+private List<BusRide> computeByBus(StopPair pair) {
+    return ShortestPath.find(graph.boardingsAt(pair.origin), b -> b.stop() == pair.destination, graph::steps)
+            .map(path -> List.copyOf(toRides(path.nodes())))
+            .orElse(List.of());
+}
+```
 
 **Pour vérifier.** Deux appels identiques renvoient le même résultat, et le second ne relance pas
 Dijkstra (comptez les appels à Dijkstra, ou mesurez le temps). `TripPlannerTest` reste vert.
@@ -295,6 +386,7 @@ laisse attendre pour toujours.
 `ui/StudentPanel`, `settings`.
 
 **Ce que vous devez faire.**
+
 1. Ajoutez une clé de scénario `customers.patienceMinutes` (plage raisonnable : 10 à 600).
 2. Ajoutez un état `GAVE_UP` au client, et une méthode qui le fait abandonner **seulement s'il attend
    encore** (un client déjà en route ou réservé par un Uber n'abandonne pas).
@@ -308,6 +400,14 @@ c'est le rôle de la file de priorité.
 
 **Livrables.** Le code, et la réponse écrite : complexité par tick avec la file de priorité, comparée
 à un parcours de tous les clients ; que se passe-t-il pour un client qui est monté avant son échéance ?
+
+* **Camille Leclerc**: Ici, la complexité par tick avec la file de priorité est O(n) puisqu'il faut parcourir tous les
+  clients pour retirer ceux qui ont dépassé leur échéance. Dans le cas où un client est monté avant son échéance, il ne
+  sera pas supprimé puisque son ``state`` sera différent de `WAITING`
+
+```java
+waitingQueue.removeIf(c ->(snapshot.tick() - c.waitingSince()) > patienceMinutes &&c.giveUpIfWaiting());
+```
 
 **Pour vérifier.** Avec `fleet.busCapacity = 2` et une patience courte, les abandons montent vite.
 Un client qui monte avant son échéance n'abandonne pas.
@@ -330,6 +430,7 @@ questions** : on va calculer des statistiques des lignes de bus directement en S
 (ou la console). Le schéma des tables est dans `MapStore.save`.
 
 **Ce que vous devez faire.**
+
 1. Écrivez une requête qui donne, **pour chaque ligne de bus, son nombre d'arrêts** : un arrêt est un
    nœud de type `'INTERSECTION'` de la ligne. Il faut relier `bus_line_nodes` à `nodes` :
    ```sql
@@ -373,6 +474,7 @@ chaque tronçon prend une minute, « K tronçons » veut dire « K minutes ».
 `ui/StudentPanel`.
 
 **Ce que vous devez faire.**
+
 1. Écrivez une méthode `int[] distancesFrom(CityMap map, int start)` qui fait un **BFS** depuis le
    nœud `start` et renvoie, pour chaque nœud, sa distance en tronçons (-1 s'il n'est pas atteint).
 2. Choisissez l'arrêt de départ : l'arrêt desservi par **le plus de lignes** (`map.linesAt(id).size()`).
@@ -411,11 +513,12 @@ l'arrêt 23 ». Ces événements naissent pendant la phase des clients, sur **pl
 `engine/EventLog`, `engine/Snapshot`, `ui/StudentPanel`.
 
 **Ce que vous devez faire.**
+
 1. Créez un `record Event(long tick, String text)`.
 2. Créez `EventLog` avec :
-   - une `ConcurrentLinkedQueue<Event>` où les clients **publient** (`publish(Event)`), depuis n'importe quel thread ;
-   - une méthode `drain()`, appelée par le moteur dans la phase de bilan, qui **vide** la file et garde
-     les **10 derniers** événements dans une `ArrayDeque` (on retire le plus vieux quand on dépasse 10).
+    - une `ConcurrentLinkedQueue<Event>` où les clients **publient** (`publish(Event)`), depuis n'importe quel thread ;
+    - une méthode `drain()`, appelée par le moteur dans la phase de bilan, qui **vide** la file et garde
+      les **10 derniers** événements dans une `ArrayDeque` (on retire le plus vieux quand on dépasse 10).
 3. Donnez l'`EventLog` aux clients (comme `Metrics`) et publiez un événement à chaque montée, arrivée
    et correspondance (`Customer.tryToBoard`, `finishRide`).
 4. Copiez les 10 derniers événements dans le `Snapshot` (une `List` immuable) et affichez-les dans
@@ -427,6 +530,61 @@ thread-safe) : seul le moteur la modifie. Aucun `synchronized`.
 **Livrables.** Le code, et la réponse écrite : remplacez temporairement la `ConcurrentLinkedQueue` par
 une `ArrayList` et lancez la simulation en ×16 : que se passe-t-il (événements perdus, exception) ?
 Expliquez pourquoi. Pourquoi l'`ArrayDeque` peut-elle rester non thread-safe ?
+
+* **Camille Leclerc**: Ici, l'utilisation d'une ArrayList cause problème: Les évènements sont perdus et désynchronisés,
+  puisque plusieurs threads accèdent à la liste en même temps, ce qui fait que certains évènements sont répétés.
+  Une ArrayDeque peut rester non thread-safe dans ce cas-ci puisqu'à chaque fois qu'on ajoute/retire un
+  élément, l'adresse est partagée entre tous les threads et donc n'accèdent qu'à ceux qui sont à leur position.
+
+```java
+// engine/Simulation.java
+this.recentEvents = eventLog.drain();
+```
+
+```java
+// engine/EventLog.java
+package com.transit.engine;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedDeque;
+
+public class EventLog {
+
+    private final ConcurrentLinkedDeque<Event> deque;
+
+    public EventLog() {
+        deque = new ConcurrentLinkedDeque<>();
+    }
+
+    public record Event(long tick, String text) {
+    }
+
+    public void publish(Event event) {
+        deque.addFirst(event);
+    }
+
+    public List<Event> drain() {
+        ArrayDeque<Event> queue = new ArrayDeque<>();
+        if (!deque.isEmpty()) {
+            while (queue.size() < 10 && !deque.isEmpty()) {
+                queue.offer(deque.removeLast());
+            }
+            deque.clear();
+            while (!queue.isEmpty()) {
+                deque.addFirst(queue.poll());
+            }
+        }
+
+        return new ArrayList<>(deque);
+    }
+
+    public ConcurrentLinkedDeque<Event> getDeque() {
+        return deque;
+    }
+}
+```
 
 **Pour vérifier.** Dans un test inspiré de `MetricsRaceTest`, 8 threads publient chacun 10 000
 événements ; après `drain()`, aucun n'a été perdu (comptez-les avant de ne garder que les 10 derniers)
@@ -451,6 +609,7 @@ qui était presque collé à un autre Uber. Une attribution
 `agent/Uber` (une méthode pour recevoir un client attribué).
 
 **Ce que vous devez faire.**
+
 1. À chaque tick, construisez toutes les paires (Uber libre, client en attente) avec leur distance,
    dans une `PriorityQueue` triée de la plus courte à la plus longue.
 2. Retirez les paires une à une : si l'Uber et le client sont encore libres, attribuez le client à
@@ -463,6 +622,14 @@ phase (rouler) comme avant.
 **Livrables.** Le code, et la réponse écrite : en quoi c'est meilleur que « chaque Uber prend le plus
 proche » (donnez un exemple à deux Uber et deux clients) ? Complexité. Deux Uber peuvent-ils encore
 viser le même client ? `tryClaim()` est-il encore nécessaire ? Pourquoi ?
+* **Mathieu Riverin**: Chaque uber prend le plus proche donne lieu à une bataille entre les uber ainsi lorsqu'il y a 5 uber et 1 seul client les 5 se lancent sur le même malgré que ceux-ci soient loin. Ainsi B qui est à 200 tick et A qui est à 20 ticks se lancent sur le même client peu importe la distance puisque celui-ci est le plus proche par rapport au uber. Deux uber peuvent certainement viser le même client puisqu'ils agissent "indépendament" les un des autres ils ne connaissent pas les autres uber et s'en fiche ils vont à leur client. Je crois que comme la liste est classé du plus proche au plus loin, le big order doit être de O(1) puisqu'il prend le premier en haut de la liste, celui le plus proche du uber, ensuite c'est reloader à chaque tick donc la liste change au fur et à mesure que le uber se rende à la destination pour être prêt à prendre le prochain client.
+```java
+uberRequests.refresh(customers);
+        if(uberDispatch == Settings.UberDispatch.CENTRAL){
+            Dispatcher.dispatch(map, ubers, uberRequests);
+        }
+        ubers.parallelStream().forEach(u -> u.update(tick));
+```
 
 **Pour vérifier.** Sur un cas construit à la main (2 Uber, 2 clients), l'appariement glouton donne
 une distance totale plus petite que le choix individuel. `flotte-uber` tourne toujours.
@@ -483,6 +650,7 @@ threads, comment le travail est découpé, comment on attend la fin. On veut le 
 **Où.** `engine/Simulation` (`// TODO Q13`, phases des Uber et des clients).
 
 **Ce que vous devez faire.**
+
 1. Créez un `ExecutorService` à taille fixe (N threads), une seule fois, au démarrage de la simulation.
 2. À chaque tick, découpez la liste des clients en N tranches à peu près égales ; faites de chaque
    tranche une tâche (`Callable`) qui met à jour ses clients.
@@ -516,6 +684,7 @@ simple parcours en largeur (BFS) trouve un plus court chemin, sans file de prior
 **Où.** `trip/Roads` (`// TODO Q14`), une nouvelle méthode, dans `Roads` ou dans `graph`.
 
 **Ce que vous devez faire.**
+
 1. Écrivez une méthode `List<Integer> bfsRoute(CityMap map, int from, int to)` : un BFS depuis `from`
    qui s'arrête dès qu'il atteint `to`.
 2. Pendant le parcours, retenez le **prédécesseur** de chaque nœud (le nœud d'où on l'a atteint),
@@ -539,6 +708,48 @@ la route de 4 à 0 est 4 → 2 → 1 → 0. `UberTest` reste vert.
 **Indices.** Comme pour Q10 : un tableau `int[]` rempli de -1 sert de « déjà visité » ; les voisins sont
 dans `map.neighbors(nœud)`. `Collections.reverse` inverse une liste.
 
+* **SamuelSamuel Richard Domesca**: Comme chaque tronçon routier coûte exactement 1 minute simulée, un parcours en
+  largeur (BFS) avec une ArrayDeque trouve toujours un plus court chemin : il explore les nœuds couche par couche (
+  distance 1, puis 2, puis 3…), donc la première fois qu’il atteint la destination, c’est forcément par un chemin de
+  longueur minimale. Si les arêtes avaient des coûts différents, le BFS pourrait se tromper : par exemple, un chemin
+  direct en 1 arête de coût 10 serait choisi avant un chemin en 2 arêtes de coût 1 chacune (total 2). Un tableau int[]
+  previous rempli de -1 sert à la fois à marquer les nœuds dès leur ajout dans la file (pour éviter les doublons) et à
+  reconstruire le chemin depuis la destination avant de l’inverser.
+
+```java
+public static List<Integer> fastestRoute(CityMap map, int from, int to) {
+    return bfsRoute(map, from, to);
+}
+
+static List<Integer> bfsRoute(CityMap map, int from, int to) {
+    if (from == to) {
+        return List.of(from);
+    }
+
+    int[] previous = new int[map.nodeCount()];
+    Arrays.fill(previous, -1);
+    previous[from] = from;
+
+    Deque<Integer> queue = new ArrayDeque<>();
+    queue.addLast(from);
+
+    while (!queue.isEmpty()) {
+        int current = queue.removeFirst();
+        for (int next : map.neighbors(current)) {
+            if (previous[next] != -1) {
+                continue;
+            }
+            previous[next] = current;
+            if (next == to) {
+                return reconstructPath(previous, from, to);
+            }
+            queue.addLast(next);
+        }
+    }
+    throw new IllegalArgumentException("Aucun chemin entre " + from + " et " + to);
+}
+```
+
 **Pièges.** Marquer un nœud comme visité quand on le **retire** de la file au lieu de quand on
 l'**ajoute** ; oublier le cas `from == to` (le chemin est alors juste `[from]`).
 
@@ -551,6 +762,7 @@ nord-américain, avec des rues droites qui se croisent à angle droit.
 **Où.** `map/RoadLayout` (`// TODO Q15`), `settings` (nouvelle clé).
 
 **Ce que vous devez faire.**
+
 1. Ajoutez une méthode qui place les intersections sur une **grille** de `colonnes × rangées`, à
    intervalles réguliers (l'intervalle vaut `city.intersectionSpacing()`), dans la zone utile de la
    carte (en respectant `MARGIN`).

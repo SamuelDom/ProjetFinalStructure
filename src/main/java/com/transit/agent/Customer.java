@@ -1,5 +1,6 @@
 package com.transit.agent;
 
+import com.transit.engine.EventLog;
 import com.transit.metrics.Metrics;
 import com.transit.trip.BusRide;
 import com.transit.trip.Fares;
@@ -47,9 +48,11 @@ public final class Customer implements Agent {
     private boolean busFarePaid;
     private long paidCents;
     private Bus bus;
+    private boolean gaveUp;
+    private final EventLog eventLog;
 
     /** @param trip non vide, chaque course partant de là où la précédente se termine */
-    public Customer(int id, List<? extends Ride> trip, long spawnTick, BusStops stops, Metrics metrics, Fares fares) {
+    public Customer(int id, List<? extends Ride> trip, long spawnTick, BusStops stops, Metrics metrics, Fares fares, EventLog eventLog) {
         if (trip.isEmpty()) {
             throw new IllegalArgumentException("Customer " + id + " has nowhere to go");
         }
@@ -60,6 +63,8 @@ public final class Customer implements Agent {
         this.stops = stops;
         this.metrics = metrics;
         this.fares = fares;
+        this.gaveUp = false;
+        this.eventLog = eventLog;
     }
 
    /**
@@ -97,6 +102,11 @@ public final class Customer implements Agent {
                 setState(State.IN_TRANSIT);
                 metrics.recordBoarding(currentTick - waitingSince);
                 payBusFareOnce();
+                eventLog.publish(new EventLog.Event(currentTick,
+                        String.format("Client %d : %d -> %d",
+                                this.id(),
+                                ride.from(),
+                                ride.to())));
                 return;
             }
         }
@@ -110,6 +120,15 @@ public final class Customer implements Agent {
             finishRide(currentTick);
         }
     }
+
+    /** Fait abandonner le client s'il attend encore*/
+    public boolean giveUpIfWaiting() {
+        gaveUp = !isWaiting();
+        if (gaveUp) {
+            metrics.recordAbandons();
+        }
+        return gaveUp;
+    };
 
     // ------------------------------------------------------------------ piloté par un Uber
 
@@ -155,6 +174,10 @@ public final class Customer implements Agent {
         if (rideIndex == trip.size() - 1) {
             setState(State.ARRIVED);
             metrics.recordDelivery(currentTick - spawnTick, paidCents);
+            eventLog.publish(new EventLog.Event(currentTick,
+                    String.format("Client %d descend à %d",
+                            this.id(),
+                            currentRide().to())));
         } else {
             rideIndex++;
             waitingSince = currentTick;
@@ -197,5 +220,9 @@ public final class Customer implements Agent {
 
     public List<Ride> trip() {
         return trip;
+    }
+
+    public boolean gaveUp() {
+        return gaveUp;
     }
 }
