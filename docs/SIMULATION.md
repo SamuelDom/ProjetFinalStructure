@@ -101,5 +101,12 @@ conclure. Pour chacune : qu'est-ce qu'elle cache ? Comment la lever ?
 
 | Scénario | Heure simulée | En attente (bus / Uber) | Bus FULL | Attente moyenne | Trajet porte-à-porte | Prix moyen d'un trajet | Rythme du moteur en ×16 |
 |----------|---------------|-------------------------|----------|-----------------|----------------------|------------------------|-------------------------|
-| defaut   | 16:00 | | | | | | |
-| ...      | | | | | | | |
+| defaut   | 16:00 | 38| 0| 27,7 min| 93,0 min| 5,70$| 320,0 ticks|
+| gros-bus   | 16:00| 42| 0| 27,6 min| 93,8 min| 5,97$| 320,6 ticks|
+| plus-de-bus      | 16:00 | 22| 0| 15,0 min| 65,8 min | 5,54$ | 320,7 ticks |
+| sans-uber      | 16:00 | 51| 0 | 29,4 min| 103,3 min| 3,50$| 321,0 ticks|
+| flotte-uber  | 16:00 | 197| 0| 54,0 min| 128,5 min| 8,09$ | 320,7 ticks|
+| correspondances-cheres   | 16:00         | 51                        | 1   | 32,9 min               | 97,0 min                      | 5,97$                        | 320,6 ticks                        |
+| terminus-populaires| 16:00 | 43| 1| 31,8 min| 98,0 min | 6,01$ | 320,7 ticks|
+| ville-dense| 16:00 | 96| 0 | 26,0 min | 99,8 min | 4,37$ | 320,7 ticks|
+| stress-test| 16:00 | 1129| 0 | 12,2 min | 81,0 min | 4,54$ | 320,2 ticks|
